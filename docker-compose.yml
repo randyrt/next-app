@@ -1,0 +1,72 @@
+services:
+  nextjs:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nextjs-docker:dev
+    container_name: nextjs-app
+    init: true
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+      NEXT_TELEMETRY_DISABLED: ${NEXT_TELEMETRY_DISABLED:-1}
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_NAME: ${MARIADB_DATABASE:?Copiez .env.example vers .env}
+      DB_USER: ${MARIADB_USER:?Copiez .env.example vers .env}
+      DB_PASSWORD: ${MARIADB_PASSWORD:?Copiez .env.example vers .env}
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - next_build:/app/.next
+    command: npm run dev -- --hostname 0.0.0.0
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+  mariadb:
+    image: mariadb:10.11
+    container_name: nextjs-mariadb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE:?Copiez .env.example vers .env}
+      MARIADB_USER: ${MARIADB_USER:?Copiez .env.example vers .env}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Copiez .env.example vers .env}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Copiez .env.example vers .env}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: nextjs-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    environment:
+      PMA_HOST: mariadb
+      PMA_PORT: 3306
+      PMA_ARBITRARY: 0
+      UPLOAD_LIMIT: 64M
+
+volumes:
+  node_modules:
+    name: nextjs-docker_node_modules
+  next_build:
+    name: nextjs-docker_next_build
+  mariadb_data:
+    name: nextjs-docker_mariadb_data
