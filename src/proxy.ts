@@ -9,7 +9,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname === "/àpropos") {
+  if (pathname === "/about") {
     return NextResponse.redirect(new URL("/about", request.url));
   }
 
